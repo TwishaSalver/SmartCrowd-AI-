@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<!-- SmartCrowd AI+ | 2D Stadium Blueprint Map -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>SmartCrowd AI+ | Stadium Blueprint</title>
+    <meta name="description" content="AI-powered stadium crowd management with real-time navigation, heatmap, and friend locator.">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+    <!-- ══════════════════════════════════════════════════════════
+         LOGIN PAGE (shown first; JS hides it on submit)
+    ══════════════════════════════════════════════════════════ -->
+    <div id="loginPage" class="login-page">
+        <div class="login-bg-overlay"></div>
+
+        <div class="login-card glass-panel">
+            <div class="login-logo">
+                <span class="login-icon">🏟️</span>
+                <div>
+                    <h1 class="login-title">SmartCrowd <span class="gradient-text">AI+</span></h1>
+                    <p class="login-sub">Stadium Intelligence System · v2.0</p>
+                </div>
+            </div>
+
+            <form id="loginForm" class="login-form" novalidate>
+                <div class="form-group">
+                    <label for="loginUsername" class="form-label">👤 Username</label>
+                    <input type="text" id="loginUsername" class="form-input" placeholder="e.g. User_42" autocomplete="off">
+                    <span class="form-error" id="usernameError"></span>
+                </div>
+                <div class="form-group">
+                    <label for="loginSeat" class="form-label">🎟️ Seat / Zone</label>
+                    <input type="text" id="loginSeat" class="form-input" placeholder="e.g. A12, Gate N, Food NW" autocomplete="off">
+                    <span class="form-error" id="seatError"></span>
+                </div>
+                <button type="submit" class="btn-login" id="btnLogin">
+                    Enter Stadium
+                    <span class="btn-arrow">→</span>
+                </button>
+            </form>
+
+            <p class="login-note">Your position will be tracked on the live stadium map.</p>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         MAIN APP (hidden until login)
+    ══════════════════════════════════════════════════════════ -->
+    <div id="appShell" class="app-shell" style="display:none">
+
+        <!-- Animated background -->
+        <div class="bg-overlay"></div>
+
+        <!-- ── Page Header ──────────────────────────────────── -->
+        <header class="page-header">
+            <div class="header-brand">
+                <div class="brand-icon">🏟️</div>
+                <div>
+                    <h1>Stadium <span class="gradient-text">Blueprint</span></h1>
+                    <p class="header-sub">SmartCrowd AI+ · Heatmap Renderer · v2.0</p>
+                </div>
+            </div>
+
+            <!-- Logged-in user badge -->
+            <div class="header-user" id="headerUser">
+                <span class="user-dot"></span>
+                <span id="headerUsername">—</span>
+            </div>
+
+            <div class="header-coords">
+                <span class="coord-label">Cursor</span>
+                <span class="coord-value" id="coordDisplay">X: —&nbsp; Y: —</span>
+            </div>
+        </header>
+
+        <!-- ── Main Layout: Controls Left | Canvas Right ────── -->
+        <main class="layout">
+
+            <!-- LEFT: Controls Panel -->
+            <aside class="side-panel" id="controlsPanel">
+
+                <!-- ── 1. Map Legend ─────────────────────────── -->
+                <section class="panel-section">
+                    <h2 class="section-title">Map Legend</h2>
+                    <ul class="legend-list" id="legendList">
+                        <!-- Populated by script.js -->
+                    </ul>
+                </section>
+
+                <!-- ── 2. Navigation Color Key ───────────────── -->
+                <section class="panel-section">
+                    <h2 class="section-title">Navigation Key</h2>
+                    <ul class="nav-color-legend">
+                        <li><span class="ncl-dot" style="background:#3b82f6;box-shadow:0 0 6px #3b82f6"></span> Blue = You (selected user)</li>
+                        <li><span class="ncl-dot" style="background:#22c55e;box-shadow:0 0 6px #22c55e"></span> Green = Friend</li>
+                        <li><span class="ncl-dot" style="background:#facc15;box-shadow:0 0 6px #facc15"></span> Yellow = Destination / Meetup</li>
+                        <li><span class="ncl-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444"></span> Red = High Crowd Density</li>
+                    </ul>
+                </section>
+
+                <!-- ── 3. Seat / Zone Search ─────────────────── -->
+                <section class="panel-section" id="searchSection">
+                    <h2 class="section-title">🔍 Seat / Zone Search</h2>
+                    <div class="search-wrap">
+                        <div class="search-input-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="inputSearch"
+                                   placeholder="Seat (A12, B10) or Zone…"
+                                   aria-label="Search seat or zone">
+                        </div>
+                        <button class="nav-btn nav-btn-active" id="btnSearch" aria-label="Find Route">
+                            🗺️ Find Route
+                        </button>
+                        <div id="searchFeedback" class="search-feedback" role="status"></div>
+                    </div>
+                </section>
+
+                <!-- ── 4. Smart Navigation ───────────────────── -->
+                <section class="panel-section" id="navSection">
+                    <h2 class="section-title">⚙️ Smart Navigation</h2>
+
+                    <div class="nav-mode-pill">
+                        <span class="nav-mode-dot" id="navModeDot"></span>
+                        <span id="navModeLabel" style="color:#475569">Inactive</span>
+                    </div>
+
+                    <div class="nav-btn-row">
+                        <button class="nav-btn" id="btnSelectUser" title="Step 1: click a user dot">
+                            <span class="nav-btn-icon">👤</span> Select User
+                        </button>
+                        <button class="nav-btn" id="btnSetDest" title="Step 2: click destination" disabled>
+                            <span class="nav-btn-icon">🎯</span> Set Dest
+                        </button>
+                        <button class="nav-btn nav-btn-reset" id="btnNavReset" title="Clear navigation" disabled>
+                            ✕ Reset
+                        </button>
+                    </div>
+
+                    <!-- Density avoidance slider -->
+                    <div class="hm-control-row">
+                        <div class="hm-control-header">
+                            <label class="hm-label" for="sliderAvoid">Avoid Density ≥</label>
+                            <span class="hm-value" id="avoidVal">65%</span>
+                        </div>
+                        <input type="range" id="sliderAvoid" min="0.20" max="0.95" value="0.65" step="0.05">
+                    </div>
+
+                    <!-- Path stats -->
+                    <div class="nav-stats">
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Status</span>
+                            <span class="nav-stat-val" id="navStatus">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Path Length</span>
+                            <span class="nav-stat-val" id="navPathLen">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">User Pos</span>
+                            <span class="nav-stat-val mono" id="navUserPos">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Destination</span>
+                            <span class="nav-stat-val mono" id="navDestPos">—</span>
+                        </div>
+                    </div>
+
+                    <p class="nav-hint">① Select User → ② Set Dest → path auto-updates as crowd shifts</p>
+                </section>
+
+                <!-- ── 4.5. AI Insights ──────────────────────── -->
+                <section class="panel-section section-ai-insights">
+                    <h2 class="section-title">🧠 AI Engine Analytics</h2>
+                    <div class="stat-grid-mini">
+                        <div class="stat-item-mini">
+                            <span class="stat-label-mini">Nodes Explored</span>
+                            <span class="stat-value-mini" id="aiStatIter">0</span>
+                        </div>
+                        <div class="stat-item-mini">
+                            <span class="stat-label-mini">Path Cost</span>
+                            <span class="stat-value-mini" id="aiStatCost">0.0</span>
+                        </div>
+                    </div>
+                    <div class="ai-status-box" id="aiStatusBox">
+                        <span class="pulse-dot" id="aiPulseDot"></span>
+                        <span id="aiStatusText">AI Neural linked...</span>
+                    </div>
+                </section>
+
+                <!-- ── 5. Find My Friend ──────────────────────── -->
+                <section class="panel-section" id="friendSection">
+                    <h2 class="section-title">👥 Find My Friend</h2>
+
+                    <div class="nav-mode-pill">
+                        <span class="nav-mode-dot" id="friendModeDot"></span>
+                        <span id="friendModeLabel" style="color:#475569">Inactive</span>
+                    </div>
+
+                    <!-- Username search -->
+                    <div class="search-wrap">
+                        <div class="search-input-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="inputFriendSearch"
+                                   placeholder="Friend username (e.g. User_10)…"
+                                   aria-label="Search friend by username">
+                        </div>
+                        <button class="nav-btn nav-btn-green-solid" id="btnFindFriend" aria-label="Locate Friend">
+                            🤝 Locate Friend
+                        </button>
+                        <div id="friendFeedback" class="search-feedback" role="status"></div>
+                    </div>
+
+                    <!-- Manual canvas pick buttons -->
+                    <div class="nav-btn-row">
+                        <button class="nav-btn nav-btn-blue" id="btnSelectMe" title="Click yourself on map">
+                            <span class="nav-btn-icon">👤</span> Select Me
+                        </button>
+                        <button class="nav-btn nav-btn-green" id="btnSelectFriend" title="Click friend on map">
+                            <span class="nav-btn-icon">🤝</span> Pick Friend
+                        </button>
+                        <button class="nav-btn nav-btn-reset" id="btnFriendReset" title="Clear meetup">
+                            ✕ Clear
+                        </button>
+                    </div>
+
+                    <!-- Meetup stats -->
+                    <div class="nav-stats">
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Friend</span>
+                            <span class="nav-stat-val" id="meetFriendName">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Meeting Spot</span>
+                            <span class="nav-stat-val" id="meetSpot">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Est. Meet Time</span>
+                            <span class="nav-stat-val" id="meetEta">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Dist (Me)</span>
+                            <span class="nav-stat-val" id="meetDistMe">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Dist (Friend)</span>
+                            <span class="nav-stat-val" id="meetDistFriend">—</span>
+                        </div>
+                        <div class="nav-stat">
+                            <span class="nav-stat-label">Status</span>
+                            <span class="nav-stat-val" id="meetStatus">—</span>
+                        </div>
+                    </div>
+
+                    <p class="nav-hint">Select yourself (Blue) and a friend (Green) to find the safest mid-point.</p>
+                </section>
+
+                <!-- ── 6. Emergency Controls ──────────────────── -->
+                <section class="panel-section section-emergency" id="emergencySection">
+                    <h2 class="section-title">🚨 Emergency Controls</h2>
+
+                    <div class="emergency-toggle-wrap">
+                        <button class="btn-emergency" id="btnEmergencyToggle" aria-label="Toggle Emergency Mode">
+                            <span class="emergency-icon">🚨</span>
+                            <span id="emergencyBtnText">Activate Emergency Mode</span>
+                        </button>
+                    </div>
+
+                    <div class="emergency-status" id="emergencyStatus" style="display:none">
+                        <div class="emergency-alert-pill">
+                            <span class="alert-dot"></span>
+                            EVACUATION IN PROGRESS
+                        </div>
+                        <p class="evac-hint">All users are being rerouted to the nearest safe exits. Crowded zones are highlighted in red.</p>
+                    </div>
+                </section>
+
+                <!-- ── 7. Crowd Heatmap Controls ──────────────── -->
+                <section class="panel-section" id="heatmapSection">
+                    <h2 class="section-title">📊 Crowd Heatmap</h2>
+
+                    <label class="toggle-item">
+                        <input type="checkbox" id="togHeatmap" checked>
+                        <span class="toggle-track"></span>
+                        <span class="toggle-label">Enable Heatmap</span>
+                    </label>
+
+                    <!-- Density colour ramp -->
+                    <div class="density-bar-wrap">
+                        <div class="density-bar"></div>
+                        <div class="density-bar-labels">
+                            <span>Low</span><span>Med</span><span>High</span>
+                        </div>
+                    </div>
+
+                    <div class="hm-control-row">
+                        <div class="hm-control-header">
+                            <label class="hm-label" for="sliderCrowd">Crowd Size</label>
+                            <span class="hm-value" id="hmCrowdVal">150</span>
+                        </div>
+                        <input type="range" id="sliderCrowd" min="10" max="600" value="150" step="10">
+                    </div>
+
+                    <div class="hm-control-row">
+                        <div class="hm-control-header">
+                            <label class="hm-label" for="sliderOpacity">Opacity</label>
+                            <span class="hm-value" id="hmOpacityVal">50%</span>
+                        </div>
+                        <input type="range" id="sliderOpacity" min="10" max="90" value="50" step="5">
+                    </div>
+
+                    <div class="hm-control-row">
+                        <div class="hm-control-header">
+                            <label class="hm-label" for="sliderHmSpeed">Sim Speed</label>
+                            <span class="hm-value" id="hmSpeedVal">1.0x</span>
+                        </div>
+                        <input type="range" id="sliderHmSpeed" min="0.0" max="4.0" value="1.0" step="0.1">
+                    </div>
+
+                    <label class="toggle-item">
+                        <input type="checkbox" id="togDots" checked>
+                        <span class="toggle-track"></span>
+                        <span class="toggle-label">Show User Dots</span>
+                    </label>
+
+                    <!-- Live stats -->
+                    <div class="hm-stats">
+                        <div class="hm-stat">
+                            <span class="hm-stat-label">Peak Density</span>
+                            <span class="hm-stat-val" id="hmStatMax">—</span>
+                        </div>
+                        <div class="hm-stat">
+                            <span class="hm-stat-label">Avg Density</span>
+                            <span class="hm-stat-val" id="hmStatAvg">—</span>
+                        </div>
+                        <div class="hm-stat">
+                            <span class="hm-stat-label">Hotspot Zone</span>
+                            <span class="hm-stat-val hm-stat-hot" id="hmStatHot">—</span>
+                        </div>
+                        <div class="hm-stat">
+                            <span class="hm-stat-label">Peak Users/Cell</span>
+                            <span class="hm-stat-val" id="hmStatRaw">—</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ── 8. Zone Counts ─────────────────────────── -->
+                <section class="panel-section">
+                    <h2 class="section-title">Zone Counts</h2>
+                    <div class="zone-stats" id="zoneStats"></div>
+                </section>
+
+                <!-- ── 9. Display Toggles ─────────────────────── -->
+                <section class="panel-section">
+                    <h2 class="section-title">Display Options</h2>
+                    <div class="toggle-row">
+                        <label class="toggle-item">
+                            <input type="checkbox" id="togGrid" checked>
+                            <span class="toggle-track"></span>
+                            <span class="toggle-label">Show Grid</span>
+                        </label>
+                        <label class="toggle-item">
+                            <input type="checkbox" id="togLabels" checked>
+                            <span class="toggle-track"></span>
+                            <span class="toggle-label">Show Labels</span>
+                        </label>
+                        <label class="toggle-item">
+                            <input type="checkbox" id="togCoords" checked>
+                            <span class="toggle-track"></span>
+                            <span class="toggle-label">Show Coords</span>
+                        </label>
+                    </div>
+                </section>
+
+                <!-- ── 10. Coordinates ───────────────────────── -->
+                <section class="panel-section">
+                    <h2 class="section-title">Coordinate System</h2>
+                    <div class="coord-grid">
+                        <div class="coord-card">
+                            <span class="coord-card-label">Grid Cell</span>
+                            <span class="coord-card-value">80 × 80 px</span>
+                        </div>
+                        <div class="coord-card">
+                            <span class="coord-card-label">Grid Origin</span>
+                            <span class="coord-card-value">(0,0) Top-Left</span>
+                        </div>
+                        <div class="coord-card">
+                            <span class="coord-card-label">Columns</span>
+                            <span class="coord-card-value" id="infoColumns">—</span>
+                        </div>
+                        <div class="coord-card">
+                            <span class="coord-card-label">Rows</span>
+                            <span class="coord-card-value" id="infoRows">—</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ── 11. Keyboard Shortcuts ────────────────── -->
+                <section class="panel-section">
+                    <h2 class="section-title">Shortcuts</h2>
+                    <ul class="shortcut-list">
+                        <li><kbd>+</kbd> / <kbd>−</kbd> Zoom in / out</li>
+                        <li><kbd>R</kbd> Reset zoom</li>
+                        <li><kbd>G</kbd> Toggle grid</li>
+                        <li><kbd>L</kbd> Toggle labels</li>
+                        <li>🖱 Hover for coordinates</li>
+                    </ul>
+                </section>
+
+            </aside>
+
+            <!-- RIGHT: Canvas -->
+            <section class="canvas-wrapper" id="canvasWrapper">
+                <canvas id="blueprintCanvas" aria-label="Stadium blueprint map"></canvas>
+                <div id="toastContainer" class="toast-container"></div>
+
+                <!-- Floating zoom controls -->
+                <div class="zoom-controls">
+                    <button class="zoom-btn" id="btnZoomIn" title="Zoom In">+</button>
+                    <span class="zoom-level" id="zoomLabel">100%</span>
+                    <button class="zoom-btn" id="btnZoomOut" title="Zoom Out">−</button>
+                    <button class="zoom-btn" id="btnZoomReset" title="Reset Zoom">⊡</button>
+                </div>
+            </section>
+
+        </main>
+    </div><!-- /appShell -->
+
+    <!-- Scripts -->
+    <script src="./script.js"></script>
+</body>
+</html>
