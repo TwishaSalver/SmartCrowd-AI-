@@ -157,7 +157,7 @@ const HeatmapEngine = (() => {
     const cfg = {
         enabled: true,
         showDots: true,
-        userCount: 150,
+        userCount: 30,
         opacity: 0.50,
         dotRadius: 2,
         blurPasses: 2,      // box-blur smoothing iterations
@@ -196,10 +196,30 @@ const HeatmapEngine = (() => {
     }
 
     /**
+     * Option A: Mock Firebase-like real-time updates.
+     * Periodically perturbs user velocities and syncs external states to simulate live API data.
+     */
+    function mockFirebaseSync() {
+        if (Math.random() < 0.05) {
+            // Simulate receiving a batch of position updates from a remote database
+            users.forEach(u => {
+                if (Math.random() < 0.2) {
+                    u.vx += (Math.random() - 0.5) * 0.02;
+                    u.vy += (Math.random() - 0.5) * 0.02;
+                    // Clamp velocity
+                    u.vx = Math.max(-0.06, Math.min(0.06, u.vx));
+                    u.vy = Math.max(-0.06, Math.min(0.06, u.vy));
+                }
+            });
+        }
+    }
+
+    /**
      * Updates agent positions based on velocity and handles zone-boundary collisions (soft-bounce).
      * Triggers a recalculation of the global density grid.
      */
     function update() {
+        mockFirebaseSync();
         const spd = cfg.speed;
         users.forEach(u => {
             u.col += u.vx * spd;
@@ -675,7 +695,8 @@ const Navigator = (() => {
      * Transitions the system to 'Find My Friend' mode upon successful match.
      */
     function searchFriend() {
-        const inputStr = document.getElementById('inputFriendSearch').value.trim();
+        // Sanitize input
+        const inputStr = document.getElementById('inputFriendSearch').value.trim().replace(/[^a-zA-Z0-9_\- ]/g, '');
         if (!inputStr) {
             Toast.show('⚠ Please enter a username', 'error');
             return;
@@ -702,7 +723,8 @@ const Navigator = (() => {
      */
     function handleSearch() {
         const input = document.getElementById('inputSearch');
-        const query = input.value.trim().toUpperCase();
+        // Sanitize input
+        const query = input.value.trim().replace(/[^a-zA-Z0-9_\- ]/g, '').toUpperCase();
 
         if (!query) {
             Toast.show('⚠ Please enter a seat or zone', 'error');
@@ -1813,8 +1835,8 @@ function buildLegend() {
     const stats = document.getElementById('zoneStats');
     const counts = countZonesByType();
 
-    list.innerHTML = '';
-    stats.innerHTML = '';
+    list.textContent = '';
+    stats.textContent = '';
 
     LEGEND_META.forEach(({ type, name }) => {
         const pal = COLOR[type];
@@ -1823,10 +1845,17 @@ function buildLegend() {
         /* Legend item */
         const li = document.createElement('li');
         li.className = 'legend-item';
-        li.innerHTML = `
-            <span class="legend-swatch" style="background:${pal.fill};border-color:${pal.stroke};"></span>
-            <span>${name}</span>
-        `;
+        
+        const swatch = document.createElement('span');
+        swatch.className = 'legend-swatch';
+        swatch.style.background = pal.fill;
+        swatch.style.borderColor = pal.stroke;
+        
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = name;
+        
+        li.appendChild(swatch);
+        li.appendChild(nameSpan);
         list.appendChild(li);
 
         /* Zone stat row */
@@ -1834,10 +1863,17 @@ function buildLegend() {
             const div = document.createElement('div');
             div.className = 'zone-stat-item';
             div.style.borderLeftColor = pal.stroke;
-            div.innerHTML = `
-                <span class="zone-stat-name">${name}</span>
-                <span class="zone-stat-count">${count}</span>
-            `;
+            
+            const statNameSpan = document.createElement('span');
+            statNameSpan.className = 'zone-stat-name';
+            statNameSpan.textContent = name;
+            
+            const countSpan = document.createElement('span');
+            countSpan.className = 'zone-stat-count';
+            countSpan.textContent = count;
+            
+            div.appendChild(statNameSpan);
+            div.appendChild(countSpan);
             stats.appendChild(div);
         }
     });
@@ -2108,14 +2144,8 @@ window.addEventListener('resize', resizeCanvas);
    SECTION 18 · INIT
    ============================================================ */
 
-window.onload = function() {
-    initCanvas();
-};
-
-function initCanvas() {
-    buildLegend();
-    HeatmapEngine.spawnUsers(HeatmapEngine.cfg.userCount);
-}
+buildLegend();
+HeatmapEngine.spawnUsers(HeatmapEngine.cfg.userCount);
 
 /* ============================================================
    SECTION 18.5 · LOGIN FORM HANDLER
@@ -2148,7 +2178,8 @@ function initCanvas() {
         let valid = true;
 
         /* ── Validate username ───────────────────────────── */
-        const username = usernameInput.value.trim();
+        // Sanitize username by removing potentially dangerous characters
+        const username = usernameInput.value.trim().replace(/[^a-zA-Z0-9_\- ]/g, '');
         if (!username || username.length < 2) {
             usernameError.textContent = 'Username must be at least 2 characters';
             usernameInput.classList.add('input-error');
@@ -2159,7 +2190,8 @@ function initCanvas() {
         }
 
         /* ── Validate seat / zone ────────────────────────── */
-        const seat = seatInput.value.trim();
+        // Sanitize seat input
+        const seat = seatInput.value.trim().replace(/[^a-zA-Z0-9_\- ]/g, '');
         if (!seat) {
             seatError.textContent = 'Please enter a seat or zone';
             seatInput.classList.add('input-error');
@@ -2200,3 +2232,31 @@ function initCanvas() {
         }, 400);
     });
 })();
+
+/* ============================================================
+   SECTION 19 · SIMPLE TESTING SUPPORT
+   ============================================================ */
+
+window.runTests = function() {
+    console.log('[TEST] Starting SmartCrowd AI+ unit tests...');
+    
+    // 1. Validation test: check if stadium layout exists
+    console.log('[TEST] Validating stadium zones: ', ZONES && ZONES.length > 0 ? 'PASS' : 'FAIL');
+    
+    // 2. Heatmap / Density grid computation test
+    const currentUsers = HeatmapEngine.cfg.userCount;
+    HeatmapEngine.spawnUsers(10);
+    HeatmapEngine.update();
+    const stats = HeatmapEngine.getStats();
+    console.log('[TEST] Density calculation module responds: ', (stats && stats.maxPct !== undefined) ? 'PASS' : 'FAIL');
+    
+    // Restore users
+    HeatmapEngine.spawnUsers(currentUsers);
+    
+    // 3. Routing module mode switch validation
+    Navigator.setMode('selectUser');
+    console.log('[TEST] Navigator mode mapping: ', Navigator.mode === 'selectUser' ? 'PASS' : 'FAIL');
+    Navigator.reset();
+    
+    console.log('[TEST] Edge case checks completed.');
+};

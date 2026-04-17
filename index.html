@@ -4,9 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
     <title>SmartCrowd AI+ | Stadium Blueprint</title>
     <meta name="description" content="AI-powered stadium crowd management with real-time navigation, heatmap, and friend locator.">
 
@@ -14,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
@@ -306,9 +303,9 @@
                     <div class="hm-control-row">
                         <div class="hm-control-header">
                             <label class="hm-label" for="sliderCrowd">Crowd Size</label>
-                            <span class="hm-value" id="hmCrowdVal">150</span>
+                            <span class="hm-value" id="hmCrowdVal">30</span>
                         </div>
-                        <input type="range" id="sliderCrowd" min="10" max="600" value="150" step="10">
+                        <input type="range" id="sliderCrowd" min="5" max="30" value="30" step="5">
                     </div>
 
                     <div class="hm-control-row">
@@ -437,6 +434,6 @@
     </div><!-- /appShell -->
 
     <!-- Scripts -->
-    <script src="./script.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
